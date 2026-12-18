@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aprovação – Viagem comercial Systêxtil</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+:root{--g:#6a2479;--cy:#0aa9b8;--coral:#e5194f;--ok:#1f8f4e;--ink:#1d1020;--mute:#6b6470;--line:#d9d4dd;
+  --faixa:linear-gradient(90deg,#6a2479 0%,#2a1430 22%,#141414 40%,#0aa9b8 76%,#b05c9c 100%)}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Poppins,system-ui,sans-serif;color:var(--ink);background:#f4f1f6;min-height:100vh}
+header{background:var(--faixa);color:#fff;padding:22px 16px}
+header h1{margin:0;font-size:22px;text-transform:uppercase;max-width:640px;margin-inline:auto}
+header p{margin:2px auto 0;max-width:640px;color:#e8f9fa;font-size:14px}
+main{max-width:640px;margin:-10px auto 40px;padding:0 16px}
+.card{background:#fff;border:2px solid #8c8c8c;border-radius:18px;padding:20px}
+.lbl{text-transform:uppercase;color:var(--g);font-size:12px;font-weight:600;margin:0}
+.valor{font-size:34px;font-weight:700;color:var(--g);margin:0 0 6px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{color:var(--g);font-weight:600;width:38%;padding-right:10px}
+a.pdf{display:inline-block;margin:6px 0 14px;color:var(--g);font-weight:600}
+textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;min-height:50px;padding:0 20px;cursor:pointer;color:#fff;width:100%;margin-top:10px}
+button:disabled{opacity:.6;cursor:default}
+.ok{background:var(--ok)}.no{background:var(--coral)}
+.troca{background:none;color:var(--g);text-decoration:underline;min-height:40px}
+.msg{padding:14px 16px;border-radius:12px;margin-top:14px;font-weight:500}
+.msg.v{background:#d9f4e4;color:#14633a}.msg.r{background:#fde0e7;color:#a0102f}.msg.i{background:#fff4d6;color:#7a5600}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1 id="tit">Aprovação</h1><p>Viagem comercial Systêxtil</p></header>
+<main>
+  <div class="card" id="card">
+    <p id="carregando">Carregando a solicitação…</p>
+    <div id="det" hidden>
+      <p class="lbl" id="tipo"></p>
+      <p class="valor" id="valor"></p>
+      <table id="tab"></table>
+      <a class="pdf" id="pdf" target="_blank" rel="noopener" hidden>Abrir o PDF completo ↗</a>
+      <div id="acoes" hidden>
+        <div id="boxAprovar">
+          <button class="ok" id="btnAprovar" type="button">✔ Confirmar aprovação</button>
+          <button class="troca" id="irReprovar" type="button">Prefiro reprovar</button>
+        </div>
+        <div id="boxReprovar" hidden>
+          <p class="lbl" style="margin-top:8px">Motivo da reprovação (vai para o vendedor)</p>
+          <textarea id="motivo" placeholder="Ex.: faltou o cupom do almoço do dia 10/12"></textarea>
+          <button class="no" id="btnReprovar" type="button">✖ Confirmar reprovação</button>
+          <button class="troca" id="irAprovar" type="button">Prefiro aprovar</button>
+        </div>
+      </div>
+    </div>
+    <div class="msg" id="msg" hidden></div>
+  </div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const C=window.APP_CONFIG||{};
+const q=new URLSearchParams(location.search),token=q.get('t')||'',pref=q.get('a')||'aprovar';
+const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const msg=(t,c)=>{const m=$('msg');m.hidden=false;m.className='msg '+c;m.textContent=t};
+async function chama(body){
+  const r=await fetch(C.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/decidir',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.SUPABASE_ANON_KEY},body:JSON.stringify({token,...body})});
+  let j={};try{j=await r.json()}catch{}
+  if(!r.ok)throw Object.assign(new Error(j.erro||'Não foi possível falar com o servidor.'),{status:j.status});
+  return j;
+}
+function linha(k,v){const tr=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');a.textContent=k;b.textContent=v;tr.append(a,b);return tr}
+function modo(m){$('boxAprovar').hidden=m!=='aprovar';$('boxReprovar').hidden=m!=='reprovar';if(m==='reprovar')$('motivo').focus()}
+const STATUS={aprovado:'Esta solicitação já foi aprovada.',reprovado:'Esta solicitação já foi reprovada.',pago:'Esta solicitação já foi aprovada e paga.'};
+async function inicia(){
+  if(!/^[0-9a-f]{64}$/.test(token)){$('carregando').hidden=true;msg('Link inválido. Abra o botão direto do e-mail.','r');return}
+  try{
+    const d=await chama({acao:'ver'});
+    $('carregando').hidden=true;$('det').hidden=false;
+    $('tit').textContent=d.tipo==='adiantamento'?'Aprovar adiantamento':'Aprovar prestação de contas';
+    $('tipo').textContent=d.tipoTxt;$('valor').textContent=brl(d.valor);
+    const t=$('tab');t.append(linha('Vendedor',d.vendedor));if(d.periodo)t.append(linha('Período',d.periodo));
+    (d.resumo||[]).forEach(r=>t.append(linha(r.k,r.v)));
+    if(/^https:\/\//.test(d.pdfUrl||'')){$('pdf').href=d.pdfUrl;$('pdf').hidden=false}
+    if(d.status!=='aguardando'){msg((STATUS[d.status]||'Esta solicitação já foi decidida.')+(d.comentario?' Motivo: '+d.comentario:''),'i');return}
+    $('acoes').hidden=false;modo(pref==='reprovar'?'reprovar':'aprovar');
+  }catch(e){$('carregando').hidden=true;msg(e.message,'r')}
+}
+async function decide(acao){
+  const b=acao==='aprovar'?$('btnAprovar'):$('btnReprovar');
+  const comentario=$('motivo').value.trim();
+  if(acao==='reprovar'&&!comentario){msg('Escreva o motivo da reprovação.','r');return}
+  b.disabled=true;b.textContent='Registrando…';
+  try{
+    await chama({acao,comentario});
+    $('acoes').hidden=true;
+    msg(acao==='aprovar'?'Aprovado ✓ O financeiro e o vendedor foram avisados por e-mail.':'Reprovado. O vendedor foi avisado por e-mail com o motivo.',acao==='aprovar'?'v':'r');
+  }catch(e){msg(e.message,e.status?'i':'r');if(!e.status){b.disabled=false;b.textContent=acao==='aprovar'?'✔ Confirmar aprovação':'✖ Confirmar reprovação'}else $('acoes').hidden=true}
+}
+$('btnAprovar').onclick=()=>decide('aprovar');$('btnReprovar').onclick=()=>decide('reprovar');
+$('irReprovar').onclick=()=>modo('reprovar');$('irAprovar').onclick=()=>modo('aprovar');
+inicia();
+}
+</script>
+</body>
+</html>
